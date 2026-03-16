@@ -1,0 +1,36 @@
+services:
+  # ── FastAPI backend ──────────────────────────────────────
+  - type: web
+    name: stackmap-backend
+    env: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    envVars:
+      - key: NEO4J_URI
+        value: bolt://stackmap-neo4j:7687
+      - key: NEO4J_USER
+        value: neo4j
+      - key: NEO4J_PASSWORD
+        value: password
+      - key: OPENAI_API_KEY
+        sync: false          # set manually in Render dashboard
+      - key: PINECONE_API_KEY
+        sync: false          # set manually in Render dashboard
+
+  # ── Neo4j private service (internal only, never pauses) ──
+  - type: pserv
+    name: stackmap-neo4j
+    env: docker
+    image:
+      url: docker.io/neo4j:5
+    plan: starter
+    envVars:
+      - key: NEO4J_AUTH
+        value: neo4j/password
+      - key: NEO4J_PLUGINS
+        value: '["apoc"]'
+    disk:
+      name: neo4j-data
+      mountPath: /data
+      sizeGB: 10
