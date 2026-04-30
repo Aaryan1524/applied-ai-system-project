@@ -67,7 +67,17 @@ def query(request: QueryRequest):
     try:
         chain = get_rag_chain()
         result = chain.invoke({"input": request.question})
+        
+        # New structured response
+        answer_data = result.get("answer_data", {})
+        answer = answer_data.get("answer", "No answer generated.")
+        confidence = answer_data.get("confidence_score", 0.0)
+        
         sources = list({doc.metadata.get("source", "") for doc in result["context"]})
-        return {"answer": result["answer"], "sources": sources}
+        return {
+            "answer": answer, 
+            "confidence": confidence,
+            "sources": sources
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -21,10 +21,12 @@ def format_docs(docs):
     """Convert Documents to a single string."""
     return "\n\n".join(doc.page_content for doc in docs)
 
+import json
+from langchain_core.output_parsers import JsonOutputParser
+
 def get_rag_chain():
     """
-    Creates the RAG chain using LCEL (LangChain Expression Language).
-    Replaces create_retrieval_chain to avoid dependency issues.
+    Creates the RAG chain with built-in reliability scoring.
     """
     # 1. Setup Vector Store & Retriever
     vector_store = get_vector_store()
@@ -41,35 +43,36 @@ Rules:
 1. If the answer is not in the context, say "I cannot find this in the codebase."
 2. Quote the specific class or function names if applicable.
 3. Keep the answer technical and concise.
+4. Rate your confidence in this answer from 0.0 to 1.0 based on how well the context covers the question.
+
+Output your response as a JSON object with the following structure:
+{{
+    "answer": "Your detailed technical answer here",
+    "confidence_score": 0.95
+}}
 
 Context:
 {context}
 
 Question:
 {input}
-
-Answer:
 """
     prompt = ChatPromptTemplate.from_template(template)
 
     # 4. Create the Chain
-    # Step A: Retrieve docs and pass input
     retrieval_step = RunnableParallel(
         context=(itemgetter("input") | retriever),
         input=itemgetter("input")
     )
 
-    # Step B: Generate Answer (formatting docs for the LLM)
     answer_step = (
         RunnablePassthrough.assign(context=(lambda x: format_docs(x["context"])))
         | prompt
         | llm
-        | StrOutputParser()
+        | JsonOutputParser()
     )
 
-    # Final Chain: Combine retrieval with answer generation
-    # Output: {'context': [Docs], 'input': '...', 'answer': '...'}
-    rag_chain = retrieval_step.assign(answer=answer_step)
+    rag_chain = retrieval_step.assign(answer_data=answer_step)
     
     return rag_chain
 
